@@ -1,73 +1,26 @@
-name: Build Android APK
+config_version=5
 
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
+[application]
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+config/name="Arena Duel"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3")
+config/icon="res://icon.svg"
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
+[display]
 
-      - name: Prepare Android SDK
-        run: |
-          SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}
-          SDKM=$(ls -d $SDK/cmdline-tools/*/bin/sdkmanager | head -n 1)
-          yes | sudo env "JAVA_HOME=$JAVA_HOME" $SDKM --sdk_root=$SDK --licenses || true
-          sudo env "JAVA_HOME=$JAVA_HOME" $SDKM --sdk_root=$SDK "platform-tools" "build-tools;34.0.0" "platforms;android-34" || true
-          if [ ! -e $SDK/cmdline-tools/latest ]; then sudo ln -s $(dirname $(dirname $SDKM)) $SDK/cmdline-tools/latest; fi
-          echo "ANDROID_SDK_PATH=$SDK" >> $GITHUB_ENV
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=0
 
-      - uses: chickensoft-games/setup-godot@v2
-        with:
-          version: 4.3.0
-          use-dotnet: false
-          include-templates: true
+[input_devices]
 
-      - name: Configure Godot for Android
-        run: |
-          mkdir -p ~/.config/godot
-          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore $HOME/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
-          cat > ~/.config/godot/editor_settings-4.3.tres <<SETTINGS
-          [gd_resource type="EditorSettings" format=3]
+pointing/emulate_mouse_from_touch=false
 
-          [resource]
-          export/android/android_sdk_path = "$ANDROID_SDK_PATH"
-          export/android/java_sdk_path = "$JAVA_HOME"
-          export/android/debug_keystore = "$HOME/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          SETTINGS
-          cp ~/.config/godot/editor_settings-4.3.tres ~/.config/godot/editor_settings-4.tres
+[rendering]
 
-      - name: Import project
-        run: godot --headless --editor --quit || true
-
-      - name: Diagnose
-        run: |
-          echo "--- templates"
-          ls -R ~/.local/share/godot/export_templates | head -40 || true
-          echo "--- settings files"
-          ls ~/.config/godot || true
-          echo "--- android settings"
-          grep -i android ~/.config/godot/editor_settings-4.3.tres || true
-          echo "--- sdk"
-          ls $ANDROID_SDK_PATH/cmdline-tools/latest/bin $ANDROID_SDK_PATH/build-tools $ANDROID_SDK_PATH/platform-tools | head -30 || true
-
-      - name: Export APK
-        run: |
-          mkdir -p build
-          godot --headless --export-debug "Android" build/arena_duel.apk
-          ls -la build
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: arena-duel-apk
-          path: build/arena_duel.apk
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
